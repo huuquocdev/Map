@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}{{ unit.name }} - USSH Campus Guide{% endblock %}
+{% block page_title %}Chi tiết đơn vị{% endblock %}
+{% block content %}
+<div class="content-toolbar">
+  <div>
+    <h2>{{ unit.name }}</h2>
+    <p>{{ unit.group }} · {{ unit.building }} · {{ unit.room_number }}</p>
+  </div>
+  <div class="toolbar-actions">
+    <a href="{{ url_for('index') }}" class="btn btn-light">
+      <i class="bi bi-arrow-left me-2"></i>Quay lại
+    </a>
+    {% if current_user.is_authenticated and current_user.is_admin %}
+    <a href="{{ url_for('admin_unit_edit', unit_id=unit.id) }}" class="btn btn-outline-primary">
+      <i class="bi bi-pencil-square me-2"></i>Sửa
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="detail-layout">
+  <section class="detail-main">
+    <div class="admin-card detail-card">
+      <span class="group-badge mb-3">{{ unit.group }}</span>
+      <h1>{{ unit.name }}</h1>
+      <p class="lead-copy">{{ unit.description }}</p>
+
+      <div class="location-grid">
+        <div class="location-item">
+          <i class="bi bi-buildings"></i>
+          <span>Tòa nhà/khu</span>
+          <strong>{{ unit.building }}</strong>
+        </div>
+        <div class="location-item">
+          <i class="bi bi-door-open"></i>
+          <span>Số phòng</span>
+          <strong>{{ unit.room_number }}</strong>
+        </div>
+        <div class="location-item">
+          <i class="bi bi-pin-map"></i>
+          <span>Vị trí mô tả</span>
+          <strong>{{ unit.location_text }}</strong>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <h2><i class="bi bi-briefcase"></i>Dùng để làm gì?</h2>
+        <ul>
+          {% for line in unit.lines('use_for') %}
+          <li>{{ line }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <div class="detail-section">
+        <h2><i class="bi bi-question-circle"></i>Khi nào cần đến?</h2>
+        <ul>
+          {% for line in unit.lines('when_to_go') %}
+          <li>{{ line }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <div class="detail-section">
+        <h2><i class="bi bi-clipboard-check"></i>Cần chuẩn bị gì?</h2>
+        <ul>
+          {% for line in unit.lines('tips') %}
+          <li>{{ line }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      {% if unit.faq_items %}
+      <div class="detail-section">
+        <h2><i class="bi bi-chat-square-text"></i>Câu hỏi thường gặp</h2>
+        <div class="faq-list">
+          {% for faq in unit.faq_items %}
+          <details>
+            <summary>{{ faq.question }}</summary>
+            <p>{{ faq.answer }}</p>
+          </details>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="detail-section">
+        <h2><i class="bi bi-tags"></i>Từ khóa liên quan</h2>
+        <div class="keyword-row large">
+          {% for keyword in unit.keyword_list %}
+          <a href="{{ url_for('index', q=keyword) }}">{{ keyword }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="detail-side">
+    <div class="admin-card route-card">
+      <div class="route-header">
+        <h2>Chỉ hướng tương đối</h2>
+        <p>Chọn điểm xuất phát để vẽ đường gợi ý đến đơn vị.</p>
+      </div>
+      <label class="form-label" for="startPoint">Điểm xuất phát</label>
+      <select
+        id="startPoint"
+        class="form-select mb-3"
+        data-target-x="{{ unit.map_x }}"
+        data-target-y="{{ unit.map_y }}"
+        data-target-name="{{ unit.name }}"
+        data-target-lat="{{ unit.latitude or '' }}"
+        data-target-lng="{{ unit.longitude or '' }}"
+        data-target-address="{{ campus_google_query }}"
+        data-north="{{ campus_geo_bounds.north }}"
+        data-south="{{ campus_geo_bounds.south }}"
+        data-west="{{ campus_geo_bounds.west }}"
+        data-east="{{ campus_geo_bounds.east }}"
+      >
+        {% for point in start_points %}
+        <option value="{{ point.id }}" data-x="{{ point.x }}" data-y="{{ point.y }}">{{ point.name }}</option>
+        {% endfor %}
+      </select>
+
+      <div class="campus-map route-map" aria-label="Bản đồ chỉ hướng">
+        <iframe class="campus-plan-frame" src="{{ campus_plan_pdf_url }}#toolbar=0&navpanes=0&scrollbar=0" title="Bản đồ quy hoạch cơ sở Đinh Tiên Hoàng"></iframe>
+        <svg class="route-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline id="routeLine" points="" />
+        </svg>
+        <span id="startMarker" class="route-marker start" style="left: 10%; top: 72%;"><i class="bi bi-person-standing"></i></span>
+        <span class="route-marker destination" style="left: {{ unit.map_x }}%; top: {{ unit.map_y }}%;"><i class="bi bi-geo-alt-fill"></i></span>
+      </div>
+      <div class="route-copy" id="routeCopy">
+        Từ Cổng chính đến {{ unit.name }}.
+      </div>
+      <div class="map-actions">
+        <button class="btn btn-sm btn-primary" type="button" id="gpsLocateButton">
+          <i class="bi bi-crosshair me-1"></i>Dùng GPS của tôi
+        </button>
+        <a
+          class="btn btn-sm btn-outline-primary"
+          id="googleDirectionsLink"
+          href="{% if unit.latitude and unit.longitude %}https://www.google.com/maps/dir/?api=1&origin=My%20Location&destination={{ unit.latitude }},{{ unit.longitude }}&travelmode=walking{% else %}https://www.google.com/maps/dir/?api=1&origin=My%20Location&destination={{ campus_google_query_encoded }}&travelmode=walking{% endif %}"
+          target="_blank"
+          rel="noopener"
+        >
+          <i class="bi bi-google me-1"></i>Google Maps đến điểm này
+        </a>
+        <a class="btn btn-sm btn-light" href="{{ campus_plan_pdf_url }}" target="_blank" rel="noopener">
+          <i class="bi bi-filetype-pdf me-1"></i>Mở bản đồ PDF
+        </a>
+      </div>
+      <div class="gps-status" id="gpsStatus">
+        {% if unit.latitude and unit.longitude %}
+        Google Maps sẽ dùng vị trí hiện tại của bạn để chỉ đến tọa độ đã lưu của điểm này. Nếu nút GPS trong app bị chặn, mở Google Maps vẫn có thể hỏi quyền vị trí riêng.
+        {% else %}
+        Điểm này chưa có latitude/longitude riêng, Google Maps sẽ tạm chỉ đến cơ sở 1 Đinh Tiên Hoàng. Admin cần nhập tọa độ GPS cho phòng/khoa để chỉ đường chính xác.
+        {% endif %}
+      </div>
+    </div>
+
+    {% if related_units %}
+    <div class="admin-card related-card">
+      <h2>Gợi ý liên quan</h2>
+      {% for related in related_units %}
+      <a href="{{ url_for('unit_detail', slug=related.slug) }}">
+        <strong>{{ related.name }}</strong>
+        <span>{{ related.group }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Quản trị đơn vị - USSH Campus Guide{% endblock %}
+{% block page_title %}Quản trị dữ liệu{% endblock %}
+{% block content %}
+<div class="summary-grid mb-4">
+  <div class="stat-card stat-blue">
+    <i class="bi bi-collection"></i>
+    <div><strong>{{ stats.total }}</strong><span>Tổng đơn vị</span></div>
+  </div>
+  <div class="stat-card stat-green">
+    <i class="bi bi-check-circle"></i>
+    <div><strong>{{ stats.active }}</strong><span>Đang hiển thị</span></div>
+  </div>
+  <div class="stat-card stat-purple">
+    <i class="bi bi-diagram-3"></i>
+    <div><strong>{{ stats.groups }}</strong><span>Nhóm dữ liệu</span></div>
+  </div>
+  <div class="stat-card stat-orange">
+    <i class="bi bi-search"></i>
+    <div><strong>{{ stats.queries }}</strong><span>Lượt tìm kiếm</span></div>
+  </div>
+</div>
+
+<div class="content-toolbar">
+  <div>
+    <h2>Danh sách đơn vị trên bản đồ</h2>
+    <p>Admin có thể thêm, sửa, xóa, tắt hiển thị và chỉnh tọa độ marker.</p>
+  </div>
+  <div class="toolbar-actions">
+    <a href="{{ url_for('index') }}" class="btn btn-light">
+      <i class="bi bi-map me-2"></i>Xem public
+    </a>
+    <form method="post" action="{{ url_for('admin_seed_units') }}" data-confirm="Tự động submit toàn bộ dữ liệu mẫu? Các đơn vị trùng slug sẽ được cập nhật theo dữ liệu mẫu.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-success">
+        <i class="bi bi-cloud-upload me-2"></i>Submit tất cả
+      </button>
+    </form>
+    <a href="{{ url_for('admin_unit_new') }}" class="btn btn-primary">
+      <i class="bi bi-plus-circle me-2"></i>Thêm đơn vị
+    </a>
+  </div>
+</div>
+
+<div class="admin-card filter-card">
+  <form method="get" class="filter-form">
+    <div>
+      <label class="form-label">Tìm kiếm</label>
+      <input type="search" name="q" class="form-control" value="{{ filters.q }}" placeholder="Tên đơn vị, tòa nhà, số phòng, từ khóa">
+    </div>
+    <div>
+      <label class="form-label">Nhóm</label>
+      <select name="group" class="form-select">
+        <option value="">Tất cả nhóm</option>
+        {% for group in groups %}
+        <option value="{{ group }}" {% if filters.group == group %}selected{% endif %}>{{ group }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label">Trạng thái</label>
+      <select name="status" class="form-select">
+        <option value="">Tất cả</option>
+        <option value="active" {% if filters.status == 'active' %}selected{% endif %}>Đang hiển thị</option>
+        <option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>Đang ẩn</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-primary"><i class="bi bi-search me-2"></i>Lọc</button>
+      <a href="{{ url_for('admin_dashboard') }}" class="btn btn-light">Xóa lọc</a>
+    </div>
+  </form>
+</div>
+
+<div class="admin-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Đơn vị</th>
+          <th>Nhóm</th>
+          <th>Tòa nhà / phòng</th>
+          <th>GPS</th>
+          <th>Tọa độ</th>
+          <th>Trạng thái</th>
+          <th class="text-end">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in units %}
+        <tr>
+          <td>
+            <strong>{{ item.name }}</strong>
+            <span class="table-subtext">{{ item.description }}</span>
+          </td>
+          <td><span class="group-badge">{{ item.group }}</span></td>
+          <td>
+            <strong>{{ item.building }}</strong>
+            <span class="table-subtext">{{ item.room_number }} · {{ item.location_text }}</span>
+          </td>
+          <td>
+            {% if item.latitude and item.longitude %}
+            <span class="status-badge">Đã có</span>
+            <span class="table-subtext">{{ item.latitude }}, {{ item.longitude }}</span>
+            {% else %}
+            <span class="status-badge muted-status">Chưa có</span>
+            {% endif %}
+          </td>
+          <td>{{ item.map_x }}, {{ item.map_y }}</td>
+          <td>
+            {% if item.is_active %}
+            <span class="status-badge">Đang hiển thị</span>
+            {% else %}
+            <span class="status-badge muted-status">Đang ẩn</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <div class="action-row">
+              <a href="{{ url_for('unit_detail', slug=item.slug) }}" class="btn btn-sm btn-outline-secondary" title="Xem">
+                <i class="bi bi-eye"></i>
+              </a>
+              <a href="{{ url_for('admin_unit_edit', unit_id=item.id) }}" class="btn btn-sm btn-outline-primary" title="Sửa">
+                <i class="bi bi-pencil-square"></i>
+              </a>
+              <form method="post" action="{{ url_for('admin_unit_delete', unit_id=item.id) }}" data-confirm="Xóa đơn vị này?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7">
+            <div class="empty-state">
+              <i class="bi bi-search"></i>
+              <h3>Không có dữ liệu phù hợp</h3>
+              <p>Thử đổi điều kiện lọc hoặc tạo đơn vị mới.</p>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Bản đồ chức năng - USSH Campus Guide{% endblock %}
+{% block page_title %}USSH Campus Guide{% endblock %}
+{% block content %}
+<div class="summary-grid mb-4">
+  <div class="stat-card stat-blue">
+    <i class="bi bi-geo-alt"></i>
+    <div><strong>{{ stats.units }}</strong><span>Địa điểm đang có</span></div>
+  </div>
+  <div class="stat-card stat-green">
+    <i class="bi bi-building-gear"></i>
+    <div><strong>{{ stats.functions }}</strong><span>Phòng chức năng</span></div>
+  </div>
+  <div class="stat-card stat-purple">
+    <i class="bi bi-mortarboard"></i>
+    <div><strong>{{ stats.faculties }}</strong><span>Khoa đào tạo</span></div>
+  </div>
+  <div class="stat-card stat-orange">
+    <i class="bi bi-diagram-3"></i>
+    <div><strong>{{ stats.centers }}</strong><span>Viện, trung tâm</span></div>
+  </div>
+</div>
+
+<div class="guide-hero">
+  <div>
+    <p class="eyebrow">Dẫn đường Nhân văn</p>
+    <h1>Tìm đúng đơn vị, hiểu đúng việc, đi đúng hướng.</h1>
+    <p>Nhập nhu cầu như “xin giấy xác nhận”, “học bổng”, “mượn sách” hoặc tên khoa/phòng để app gợi ý nơi cần đến.</p>
+  </div>
+  <form method="get" class="hero-search">
+    <div class="input-group input-group-lg">
+      <span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input type="search" name="q" class="form-control" value="{{ query }}" placeholder="Bạn cần làm gì hoặc muốn tìm đơn vị nào?">
+      <button class="btn btn-primary" type="submit">Tìm</button>
+    </div>
+    <div class="hero-filters">
+      <select name="group" class="form-select" onchange="this.form.submit()">
+        <option value="">Tất cả nhóm đơn vị</option>
+        {% for group in groups %}
+        <option value="{{ group }}" {% if selected_group == group %}selected{% endif %}>{{ group }}</option>
+        {% endfor %}
+      </select>
+      {% if query or selected_group %}
+      <a class="btn btn-light" href="{{ url_for('index') }}">Xóa lọc</a>
+      {% endif %}
+    </div>
+    <div class="need-chips">
+      {% for need in popular_needs %}
+      <a href="{{ url_for('index', q=need) }}">{{ need }}</a>
+      {% endfor %}
+    </div>
+  </form>
+</div>
+
+<div class="guide-layout">
+  <section class="result-panel">
+    <div class="content-toolbar compact-toolbar">
+      <div>
+        <h2>{{ units|length }} kết quả phù hợp</h2>
+        <p>{% if query %}Kết quả cho “{{ query }}”.{% else %}Danh sách đơn vị và điểm tiện ích đang hoạt động.{% endif %}</p>
+      </div>
+    </div>
+
+    <div class="unit-list">
+      {% for item in units %}
+      <article class="unit-card">
+        <div class="unit-card-main">
+          <span class="group-badge">{{ item.group }}</span>
+          <h3><a href="{{ url_for('unit_detail', slug=item.slug) }}">{{ item.name }}</a></h3>
+          <p>{{ item.description }}</p>
+          <div class="unit-meta">
+            <span><i class="bi bi-pin-map"></i>{{ item.location_text }}</span>
+            <span><i class="bi bi-buildings"></i>{{ item.building }}</span>
+            <span><i class="bi bi-door-open"></i>{{ item.room_number }}</span>
+            <span><i class="bi bi-crosshair"></i>{{ item.map_x }}, {{ item.map_y }}</span>
+          </div>
+          <div class="keyword-row">
+            {% for keyword in item.keyword_list[:5] %}
+            <span>{{ keyword }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="unit-card-actions">
+          <a href="{{ url_for('unit_detail', slug=item.slug) }}" class="btn btn-sm btn-primary">
+            <i class="bi bi-arrow-right-circle me-1"></i>Chi tiết
+          </a>
+        </div>
+      </article>
+      {% else %}
+      <div class="empty-state">
+        <i class="bi bi-search"></i>
+        <h3>Không có kết quả phù hợp</h3>
+        <p>Thử nhập nhu cầu ngắn hơn, ví dụ “học bổng”, “mượn sách”, “giáo vụ khoa”.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <aside class="map-panel">
+    <div class="map-header">
+      <div>
+        <h2>Bản đồ cơ sở Đinh Tiên Hoàng</h2>
+        <p>Dùng bản đồ quy hoạch cơ sở 1 làm lớp nền, marker thể hiện vị trí tương đối.</p>
+      </div>
+      <a class="btn btn-sm btn-outline-primary" href="{{ campus_plan_pdf_url }}" target="_blank" rel="noopener">
+        <i class="bi bi-filetype-pdf me-1"></i>PDF
+      </a>
+    </div>
+    <div class="campus-map campus-plan-map" aria-label="Bản đồ quy hoạch cơ sở Đinh Tiên Hoàng">
+      <iframe class="campus-plan-frame" src="{{ campus_plan_pdf_url }}#toolbar=0&navpanes=0&scrollbar=0" title="Bản đồ quy hoạch cơ sở Đinh Tiên Hoàng"></iframe>
+      {% for item in units %}
+      <a class="map-marker marker-{{ loop.index % 6 }}" href="{{ url_for('unit_detail', slug=item.slug) }}" style="left: {{ item.map_x }}%; top: {{ item.map_y }}%;" title="{{ item.name }}">
+        <span>{{ loop.index }}</span>
+      </a>
+      {% endfor %}
+      {% for point in start_points %}
+      <span class="map-point" style="left: {{ point.x }}%; top: {{ point.y }}%;" title="{{ point.name }}"></span>
+      {% endfor %}
+    </div>
+    <div class="map-legend">
+      <span><i class="legend-marker"></i>Đơn vị</span>
+      <span><i class="legend-point"></i>Điểm mốc</span>
+    </div>
+
+    <div class="google-map-card">
+      <div class="map-header">
+        <div>
+          <h2>Google Maps</h2>
+          <p>Đối chiếu vị trí cơ sở 1 trên bản đồ Google.</p>
+        </div>
+        <a class="btn btn-sm btn-outline-primary" href="{{ google_maps_open_url }}" target="_blank" rel="noopener">
+          <i class="bi bi-box-arrow-up-right me-1"></i>Mở
+        </a>
+      </div>
+      <iframe class="google-map-frame" src="{{ google_maps_embed_url }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Google Maps cơ sở Đinh Tiên Hoàng"></iframe>
+    </div>
+  </aside>
+</div>
+{% endblock %}

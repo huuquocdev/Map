@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Checklist tân sinh viên - USSH Campus Guide{% endblock %}
+{% block page_title %}Checklist tân sinh viên{% endblock %}
+{% block content %}
+<div class="content-toolbar">
+  <div>
+    <h2>Các việc nên làm trong tuần đầu</h2>
+    <p>Checklist nhanh để tân sinh viên không bỏ sót các điểm quan trọng trong trường.</p>
+  </div>
+  <a href="{{ url_for('index') }}" class="btn btn-primary">
+    <i class="bi bi-map me-2"></i>Mở bản đồ
+  </a>
+</div>
+
+<div class="admin-card checklist-card">
+  {% for item in checklist_items %}
+  <label class="check-item">
+    <input type="checkbox">
+    <span>
+      <strong>{{ loop.index }}.</strong>
+      {{ item }}
+    </span>
+  </label>
+  {% endfor %}
+</div>
+{% endblock %}
+
